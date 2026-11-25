@@ -282,13 +282,18 @@ def solve_index_tracking(
             json_args |= { "sectorial_weight_tolerance": validate.real(sectorial_weight_tolerance) }
     except Exception as error:
         status = "Failed"
-        error_description = "Validation: ", repr(error)
+        error_description = f"Validation: {repr(error)}"
         return optimal_portfolio, status, error_description
 
-    r_post = iqrestapi.post(
-        "v1/iq-finance/index-tracking",
-        json= json_args,
-    )
+    try:
+        r_post = iqrestapi.post(
+            "v1/iq-finance/index-tracking",
+            json= json_args,
+        )
+    except iqrestapi.APIError as error:
+        # A request the API rejects or a computation that fails is reported, not raised.
+        # The message includes the computation ID, which support needs.
+        return optimal_portfolio, "Failed", str(error)
     if "error_description" in r_post:
         error_description = r_post["error_description"]
     return r_post["named_solution"], r_post["status"], error_description
