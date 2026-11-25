@@ -3,7 +3,7 @@ import requests
 import time
 
 debug = False
-_base_url="https://www.inspiration-q.com/api/"
+_base_url = "https://www.inspiration-q.com/api"
 _url_dict = {}
 _auth = {}
 
