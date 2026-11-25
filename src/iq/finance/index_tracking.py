@@ -173,7 +173,7 @@ def solve_index_tracking(
 
     # Array and input arguments validation.
     try:
-        MAX_ARRAY_DIM = 2048
+        MAX_ARRAY_DIM = 16_384  # 2^14.
 
         num_assets = assets_utility_matrix.shape[0]
         # Do a check of the utility matrix without the semidefinite positive check,
@@ -241,9 +241,9 @@ def solve_index_tracking(
         error_description = "Validation: " + repr(error_description)
         return optimal_portfolio, status, error_description
 
-    if portfolio_size <= 0 or portfolio_size >= num_assets_without_missing_data:
+    if portfolio_size <= 0 or portfolio_size > num_assets_without_missing_data:
         status = "Failed"
-        error_description = f"Feasibility: Portfolio_size={portfolio_size} is not valid. It must be in the range: 0 < portfolio_size < {num_assets_without_missing_data}, with {num_assets_without_missing_data} the number of assets in the utility matrix without missing data."
+        error_description = f"Feasibility: Portfolio_size={portfolio_size} is not valid. It must be in the range: 0 < portfolio_size <= {num_assets_without_missing_data}, with {num_assets_without_missing_data} the number of assets in the utility matrix without missing data."
         return optimal_portfolio, status, error_description
 
     try:
@@ -251,7 +251,7 @@ def solve_index_tracking(
         json_args={
             "assets_utility_matrix": assets_utility_matrix.tolist(),
             "assets_to_benchmark_utility_vector": assets_to_benchmark_utility_vector.tolist(),
-            "portfolio_size": validate.integer(portfolio_size, 1, num_assets-1),
+            "portfolio_size": validate.integer(portfolio_size, 1, num_assets_without_missing_data),
             "asset_names": asset_names.tolist(),
             "minimum_weight": validate.real(minimum_weight),
             "maximum_weight": validate.real(maximum_weight),

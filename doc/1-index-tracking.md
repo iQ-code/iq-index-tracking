@@ -164,7 +164,7 @@ The API constructs an optimized portfolio that tracks a benchmark index while ad
 | `assets_utility_matrix` | array | The quadratic utility matrix of the assets in the look back window. For example, it could be a covariance matrix or a quadratic distance matrix. |
 | `assets_to_benchmark_utility_vector` | array | The quadratic utility vector between the assets and the benchmark in the look back window. For example, it could be a covariance matrix or a quadratic distance matrix. |
 | `asset_names` | array | List of asset names or identifiers. |
-| `portfolio_size` | integer | Number of assets in the portfolio (1-2047). |
+| `portfolio_size` | integer | Number of assets in the portfolio (1-16384). |
 | `minimum_weight` | number (optional) | Minimum weight per asset (default: `0`). |
 | `maximum_weight` | number (optional) | Maximum weight per asset (default: `1`). |
 | `linear_constraints_matrix` | array (optional) | Matrix of linear constraints. |
@@ -246,7 +246,7 @@ The following parameters are always required for a valid computation request:
 
 - assets_utility_matrix: The covariance matrix of assets, representing the risk and correlation between them.
 - assets_to_benchmark_utility_vector: The covariance vector between assets and the index, used to measure how each asset relates to the index.
-- portfolio_size: The number of assets to be included in the portfolio (ranging from 1 to 2047).
+- portfolio_size: The number of assets to be included in the portfolio (ranging from 1 to 16384).
 - asset_names: An array of asset identifiers or names, providing a reference for interpreting the results.
 
 Additionally, while not strictly mandatory, it is always helpful to include:
