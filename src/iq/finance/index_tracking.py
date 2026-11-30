@@ -52,7 +52,7 @@ def solve_index_tracking(
     sectorial_distribution=None,
     sectorial_weight_tolerance=None,
     sum_of_portfolio_weights=1.0,
-    random_number_generator_seed=123321,
+    seed=0,
     description=""
 ):
     """Solve the index tracking (IT) problem using population annealing.
@@ -145,7 +145,7 @@ def solve_index_tracking(
     sectorial_weight_tolerance : float, optional, default=None
         Maximum relative weight deviation of the sector weight in the portfolio
         from the sector weight in the index.
-    random_number_generator_seed : int, optional, default=123321
+    seed : int, optional, default=0
         Random number generator seed for Monte Carlo
     description : str, optional, default=""
         Small descriptive name for this computation.
@@ -163,7 +163,7 @@ def solve_index_tracking(
 
     """
 
-    options = {"copies": 30, "n_jobs": 30}
+    options = {"num_states": 30, "num_threads": 30}
 
     # Initial error codes.
     status = "Ok"
@@ -173,7 +173,7 @@ def solve_index_tracking(
 
     # Array and input arguments validation.
     try:
-        MAX_ARRAY_DIM = 2048
+        MAX_ARRAY_DIM = 16_384  # 2^14.
 
         num_assets = assets_utility_matrix.shape[0]
         # Do a check of the utility matrix without the semidefinite positive check,
@@ -241,9 +241,9 @@ def solve_index_tracking(
         error_description = "Validation: " + repr(error_description)
         return optimal_portfolio, status, error_description
 
-    if portfolio_size <= 0 or portfolio_size >= num_assets_without_missing_data:
+    if portfolio_size <= 0 or portfolio_size > num_assets_without_missing_data:
         status = "Failed"
-        error_description = f"Feasibility: Portfolio_size={portfolio_size} is not valid. It must be in the range: 0 < portfolio_size < {num_assets_without_missing_data}, with {num_assets_without_missing_data} the number of assets in the utility matrix without missing data."
+        error_description = f"Feasibility: Portfolio_size={portfolio_size} is not valid. It must be in the range: 0 < portfolio_size <= {num_assets_without_missing_data}, with {num_assets_without_missing_data} the number of assets in the utility matrix without missing data."
         return optimal_portfolio, status, error_description
 
     try:
@@ -251,12 +251,12 @@ def solve_index_tracking(
         json_args={
             "assets_utility_matrix": assets_utility_matrix.tolist(),
             "assets_to_benchmark_utility_vector": assets_to_benchmark_utility_vector.tolist(),
-            "portfolio_size": validate.integer(portfolio_size, 1, num_assets-1),
+            "portfolio_size": validate.integer(portfolio_size, 1, num_assets_without_missing_data),
             "asset_names": asset_names.tolist(),
             "minimum_weight": validate.real(minimum_weight),
             "maximum_weight": validate.real(maximum_weight),
             "sum_of_portfolio_weights": validate.real(sum_of_portfolio_weights),
-            "random_number_generator_seed": validate.integer(random_number_generator_seed, 0, 0xfffffff),
+            "seed": validate.integer(seed, 0, 0xffffffff),
             "description": validate.string(description),
             "options": options,
         }
@@ -282,13 +282,18 @@ def solve_index_tracking(
             json_args |= { "sectorial_weight_tolerance": validate.real(sectorial_weight_tolerance) }
     except Exception as error:
         status = "Failed"
-        error_description = "Validation: ", repr(error)
+        error_description = f"Validation: {repr(error)}"
         return optimal_portfolio, status, error_description
 
-    r_post = iqrestapi.post(
-        "v1/iq-finance/index-tracking",
-        json= json_args,
-    )
+    try:
+        r_post = iqrestapi.post(
+            "v1/iq-finance/index-tracking",
+            json= json_args,
+        )
+    except iqrestapi.APIError as error:
+        # A request the API rejects or a computation that fails is reported, not raised.
+        # The message includes the computation ID, which support needs.
+        return optimal_portfolio, "Failed", str(error)
     if "error_description" in r_post:
         error_description = r_post["error_description"]
     return r_post["named_solution"], r_post["status"], error_description

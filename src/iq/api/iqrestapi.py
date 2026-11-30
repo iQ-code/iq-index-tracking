@@ -3,7 +3,7 @@ import requests
 import time
 
 debug = False
-_base_url="https://www.inspiration-q.com/api/"
+_base_url = "https://www.inspiration-q.com/api"
 _url_dict = {}
 _auth = {}
 
@@ -28,10 +28,42 @@ def set_auth(auth):
     _auth = auth
 
 
-def post(*args, **kwdargs):
-    r_json = _post(_base_url, _url_dict, _auth, *args, **kwdargs)
+class APIError(requests.HTTPError, ConnectionError):
+    """Error answered by the Inspiration-Q API: a rejected request or a failed computation.
+
+    It subclasses requests.HTTPError and ConnectionError in every Inspiration-Q SDK, so
+    callers can catch API errors with either type.
+
+    Attributes
+    ----------
+    description : str
+        Reason given by the API.
+    computation_id : str or None
+        ID of the failed computation, if the API had created one.
+    response : requests.Response or None
+        HTTP response of a rejected request.
+    """
+
+    def __init__(self, message, description="", computation_id=None, response=None):
+        super().__init__(message, response=response)
+        self.description = description
+        self.computation_id = computation_id
+
+
+def post(function, *args, **kwdargs):
+    """Call an API function and return its answer, raising APIError if the computation failed."""
+    r_json = _post(_base_url, _url_dict, _auth, function, *args, **kwdargs)
     if 'exception' in r_json:
-        raise Exception(r_json['exception'])
+        raise APIError(r_json['exception'], str(r_json['exception']))
+    if r_json.get("status") == "Failed":
+        description = r_json.get("error_description") or "The API gave no error description."
+        computation_id = r_json.get("computationId")
+        raise APIError(
+            f"Computation {computation_id} of the Inspiration-Q API function {function} failed:"
+            f" {description}",
+            description,
+            computation_id,
+        )
     return r_json
 
 
@@ -42,8 +74,24 @@ def _get(url, headers, **arguments):
     if debug:
         print(f"Received request Response {r} with content:\n{r.content}")
     if not r.ok:
-        raise Exception(f"Error returned from Inspiration-Q API: {r}")
+        reason = _error_reason(r)
+        raise APIError(
+            f"Error returned from Inspiration-Q API: {r}. {reason}".rstrip(), reason, response=r
+        )
     return r.json()
+
+
+def _error_reason(r):
+    """Return the reason the API gave in an error answer."""
+    try:
+        body = r.json()
+    except ValueError:
+        return r.text.strip()
+    if not isinstance(body, dict):
+        return str(body)
+    # The API answers errors with an RFC 9110 problem details object.
+    reason = ": ".join(str(body[k]) for k in ("title", "detail") if body.get(k))
+    return reason or str(body)
 
 
 def _post(base_url, url_dict, auth, function, waittime=1, **arguments):
@@ -61,10 +109,13 @@ def _post(base_url, url_dict, auth, function, waittime=1, **arguments):
     if debug:
         print(f"Received request Response {r} with content:\n{r.content}")
     if not r.ok:
-        error = f"Error returned from Inspiration-Q API. function: {function}. response: {r}"
+        reason = _error_reason(r)
+        error = (
+            f"Error returned from Inspiration-Q API. function: {function}. response: {r}. {reason}"
+        ).rstrip()
         if debug:
             print(error)
-        raise Exception(error)
+        raise APIError(error, reason, response=r)
 
     body = r.json()
 
